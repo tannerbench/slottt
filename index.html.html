@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>因数分解スロット – Factor Slot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #FFD700; --gold2: #FFA500; --gold3: #FFEC6E;
+    --red: #FF3A50; --green: #00FF7F; --green-felt: #1B6B35;
+    --green-light: #2ECC71; --green-neon: #39FF14; --green-dark: #0A2E14;
+    --blue: #00CFFF; --purple: #C05BFF; --orange: #FF8C00;
+    --dark: #071A0D; --dark2: #0B2612; --card: #0E3B1C;
+    --text: #F5FFED; --text2: #8BB898; --slot-bg: #071409;
+    --easy: #39FF14; --normal: #00CFFF; --hard: #FF8C00; --expert: #FF3A50;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #071A0D;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh; overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(39,255,20,0.10) 0%, transparent 55%),
+      radial-gradient(ellipse at 0% 60%, rgba(255,215,0,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 100% 60%, rgba(255,215,0,0.06) 0%, transparent 50%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='6' fill='none'/%3E%3Ccircle cx='1' cy='1' r='0.6' fill='rgba(255,255,255,0.018)'/%3E%3C/svg%3E");
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 22px),
+      repeating-linear-gradient(-45deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 22px);
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,0.65) 100%);
+  }
+  .casino-frame {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    border: 6px solid transparent;
+    background: linear-gradient(var(--dark), var(--dark)) padding-box,
+                linear-gradient(135deg, #8B6914, #FFD700, #FFA500, #FFD700, #8B6914) border-box;
+  }
+  .casino-frame::before {
+    content: ''; position: absolute; inset: 6px;
+    border: 2px solid rgba(255,215,0,0.15); pointer-events: none;
+  }
+  .corner-deco { position: fixed; width: 60px; height: 60px; z-index: 1; pointer-events: none; opacity: 0.55; }
+  .corner-deco svg { width: 100%; height: 100%; }
+  .corner-deco.tl { top: 14px; left: 14px; }
+  .corner-deco.tr { top: 14px; right: 14px; transform: scaleX(-1); }
+  .corner-deco.bl { bottom: 14px; left: 14px; transform: scaleY(-1); }
+  .corner-deco.br { bottom: 14px; right: 14px; transform: scale(-1); }
+  .stars { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+  .star { position: absolute; font-size: var(--sz); animation: floatSuit var(--d) ease-in-out infinite; opacity: 0; user-select: none; color: rgba(255,215,0,0.18); }
+  @keyframes floatSuit {
+    0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+    20% { opacity: var(--op); }
+    80% { opacity: var(--op); }
+    100% { opacity: 0; transform: translateY(-30px) rotate(20deg); }
+  }
+  .app { position: relative; z-index: 1; max-width: 700px; margin: 0 auto; padding: 12px 16px 32px; }
+  .title-area { text-align: center; padding: 14px 0 10px; }
+  .title-main {
+    font-family: 'Orbitron', monospace; font-size: clamp(1.3rem, 5vw, 2.2rem); font-weight: 900;
+    background: linear-gradient(135deg, #8B6914, var(--gold3), var(--gold), var(--gold2), var(--gold3), #8B6914);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    letter-spacing: 2px; filter: drop-shadow(0 0 16px rgba(255,215,0,0.6)) drop-shadow(0 0 4px rgba(255,236,110,0.4));
+  }
+  .title-sub { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--text2); letter-spacing: 4px; margin-top: 4px; text-transform: uppercase; }
+  .neon-line { height: 2px; margin: 10px auto; background: linear-gradient(90deg, transparent, #4a7c42, var(--gold), var(--gold2), var(--gold), #4a7c42, transparent); box-shadow: 0 0 10px rgba(255,215,0,0.6), 0 0 3px var(--green-neon); }
+  .suits-deco { text-align: center; letter-spacing: 18px; font-size: 0.9rem; margin-top: 4px; color: rgba(255,215,0,0.45); text-shadow: 0 0 8px rgba(255,215,0,0.3); }
+
+  /* ===== MODE SELECT SCREEN ===== */
+  #modeSelectScreen {
+    display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px 0 40px;
+  }
+  .mode-select-title {
+    font-family: 'Orbitron', monospace; font-size: 1rem; color: var(--gold2);
+    letter-spacing: 3px; text-shadow: 0 0 10px rgba(255,165,0,0.5);
+  }
+  .mode-cards { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; width: 100%; }
+  .mode-card {
+    flex: 1; min-width: 240px; max-width: 300px;
+    border-radius: 16px; padding: 28px 20px;
+    text-align: center; cursor: pointer;
+    transition: all 0.25s; position: relative; overflow: hidden;
+  }
+  .mode-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(45deg, transparent, transparent 18px, rgba(255,255,255,0.01) 18px, rgba(255,255,255,0.01) 19px); }
+  .mode-card:hover { transform: translateY(-4px); }
+  .mode-card.practice {
+    background: linear-gradient(145deg, #0b2e12, #0e3b1c);
+    border: 2px solid rgba(57,255,20,0.4);
+    box-shadow: 0 0 30px rgba(57,255,20,0.12);
+  }
+  .mode-card.practice:hover { box-shadow: 0 8px 40px rgba(57,255,20,0.25), 0 0 16px rgba(57,255,20,0.15); border-color: var(--green-neon); }
+  .mode-card.attack {
+    background: linear-gradient(145deg, #1a0a0d, #2d1015);
+    border: 2px solid rgba(255,58,80,0.4);
+    box-shadow: 0 0 30px rgba(255,58,80,0.12);
+  }
+  .mode-card.attack:hover { box-shadow: 0 8px 40px rgba(255,58,80,0.25), 0 0 16px rgba(255,215,0,0.15); border-color: var(--gold); }
+  .mode-icon { font-size: 3rem; margin-bottom: 12px; display: block; }
+  .mode-name { font-family: 'Orbitron', monospace; font-size: 1.1rem; font-weight: 900; margin-bottom: 8px; letter-spacing: 2px; }
+  .mode-card.practice .mode-name { color: var(--green-neon); text-shadow: 0 0 12px rgba(57,255,20,0.5); }
+  .mode-card.attack .mode-name { color: var(--gold); text-shadow: 0 0 12px rgba(255,215,0,0.5); }
+  .mode-desc { font-size: 0.8rem; color: var(--text2); line-height: 1.6; }
+  .mode-badge {
+    display: inline-block; margin-top: 12px; padding: 4px 12px;
+    border-radius: 20px; font-size: 0.68rem; font-family: 'Space Mono', monospace;
+    font-weight: 700; letter-spacing: 1px;
+  }
+  .mode-card.practice .mode-badge { background: rgba(57,255,20,0.15); color: var(--green-neon); border: 1px solid rgba(57,255,20,0.3); }
+  .mode-card.attack .mode-badge { background: rgba(255,215,0,0.15); color: var(--gold); border: 1px solid rgba(255,215,0,0.3); }
+
+  /* ===== PRACTICE SCREEN ===== */
+  #practiceScreen { display: none; }
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--text2);
+    background: none; border: 1px solid rgba(139,184,152,0.3); border-radius: 20px;
+    padding: 6px 14px; cursor: pointer; transition: all 0.2s; margin-bottom: 12px;
+  }
+  .back-btn:hover { border-color: var(--gold2); color: var(--gold2); }
+  .diff-row { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .diff-btn { font-family: 'Orbitron', monospace; font-size: 0.68rem; font-weight: 700; padding: 6px 12px; border-radius: 4px; border: 2px solid; cursor: pointer; transition: all 0.2s; background: transparent; letter-spacing: 1px; }
+  .diff-btn.easy   { border-color: var(--easy);   color: var(--easy); }
+  .diff-btn.normal { border-color: var(--normal); color: var(--normal); }
+  .diff-btn.hard   { border-color: var(--hard);   color: var(--hard); }
+  .diff-btn.expert { border-color: var(--expert); color: var(--expert); }
+  .diff-btn.active.easy   { background: var(--easy);   color: var(--dark); box-shadow: 0 0 14px var(--easy); }
+  .diff-btn.active.normal { background: var(--normal); color: var(--dark); box-shadow: 0 0 14px var(--normal); }
+  .diff-btn.active.hard   { background: var(--hard);   color: var(--dark); box-shadow: 0 0 14px var(--hard); }
+  .diff-btn.active.expert { background: var(--expert); color: var(--dark); box-shadow: 0 0 14px var(--expert); }
+
+  /* ===== ATTACK SCREEN ===== */
+  #attackScreen { display: none; }
+
+  /* Timer Bar */
+  .timer-container { margin-bottom: 12px; position: relative; }
+  .timer-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .timer-label { font-family: 'Orbitron', monospace; font-size: 0.65rem; color: var(--text2); letter-spacing: 2px; }
+  .timer-display {
+    font-family: 'Orbitron', monospace; font-size: 2rem; font-weight: 900;
+    color: var(--gold); text-shadow: 0 0 20px rgba(255,215,0,0.7);
+    transition: color 0.3s;
+  }
+  .timer-display.danger { color: var(--red); text-shadow: 0 0 20px rgba(255,58,80,0.7); animation: timerPulse 0.5s ease-in-out infinite; }
+  @keyframes timerPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  .timer-bar-bg { height: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; border: 1px solid rgba(255,215,0,0.2); overflow: hidden; }
+  .timer-bar {
+    height: 100%; border-radius: 5px; transition: width 0.1s linear, background 0.5s;
+    background: linear-gradient(90deg, var(--green-neon), var(--gold));
+    box-shadow: 0 0 10px rgba(57,255,20,0.5);
+  }
+  .timer-bar.danger { background: linear-gradient(90deg, #FF8C00, var(--red)); box-shadow: 0 0 10px rgba(255,58,80,0.5); }
+
+  /* Score & Combo Panel */
+  .attack-stats {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;
+  }
+  .attack-stat {
+    background: linear-gradient(135deg, #0b2e12, #071a0d);
+    border: 1px solid rgba(255,215,0,0.2); border-radius: 10px;
+    padding: 10px 8px; text-align: center;
+  }
+  .attack-stat-label { font-family: 'Space Mono', monospace; font-size: 0.58rem; color: var(--text2); letter-spacing: 2px; margin-bottom: 4px; }
+  .attack-stat-val { font-family: 'Orbitron', monospace; font-size: 1.4rem; font-weight: 900; color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+  .attack-stat-val.combo { color: var(--purple); text-shadow: 0 0 10px rgba(192,91,255,0.7); }
+  .attack-stat-val.score { color: var(--green-neon); text-shadow: 0 0 10px rgba(57,255,20,0.5); }
+
+  /* Combo notification */
+  .combo-popup {
+    position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 200; pointer-events: none;
+    font-family: 'Orbitron', monospace; font-weight: 900;
+    text-align: center; opacity: 0;
+  }
+  .combo-popup.show { animation: comboAnim 1.2s ease forwards; }
+  @keyframes comboAnim {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    20%  { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+    70%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8) translateY(-40px); }
+  }
+
+  /* Level indicator */
+  .level-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,215,0,0.15); border-radius: 8px; padding: 8px 12px;
+  }
+  .level-label { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--text2); letter-spacing: 2px; }
+  .level-val { font-family: 'Orbitron', monospace; font-size: 0.9rem; font-weight: 700; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,0.4); }
+  .level-progress-bg { flex: 1; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; border: 1px solid rgba(255,215,0,0.15); overflow: hidden; }
+  .level-progress { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--gold2), var(--gold)); transition: width 0.4s ease; box-shadow: 0 0 6px rgba(255,215,0,0.4); }
+  .next-level-label { font-size: 0.6rem; color: var(--text2); font-family: 'Space Mono', monospace; }
+
+  /* Time bonus popup */
+  .time-bonus {
+    position: fixed; top: 20%; right: 20px; z-index: 200; pointer-events: none;
+    font-family: 'Orbitron', monospace; font-size: 1.1rem; font-weight: 900;
+    color: var(--green-neon); text-shadow: 0 0 14px rgba(57,255,20,0.7);
+    opacity: 0;
+  }
+  .time-bonus.show { animation: bonusAnim 1s ease forwards; }
+  @keyframes bonusAnim {
+    0%   { opacity: 0; transform: translateY(0); }
+    20%  { opacity: 1; }
+    80%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-50px); }
+  }
+
+  /* SLOT MACHINE */
+  .slot-machine {
+    background: linear-gradient(180deg, #030d05 0%, #071409 50%, #030d05 100%);
+    border: 3px solid; border-color: #6B4F10 #FFD700 #6B4F10 #FFD700;
+    border-image: linear-gradient(135deg, #6B4F10, #FFD700, #FFA500, #FFD700, #6B4F10) 1;
+    border-radius: 16px; padding: 14px 12px 12px; margin-bottom: 14px; position: relative; overflow: hidden;
+    box-shadow: 0 0 40px rgba(255,215,0,0.25), 0 0 80px rgba(39,255,20,0.08), inset 0 0 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,215,0,0.2);
+  }
+  .slot-machine::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, #6B4F10, var(--gold), var(--gold2), var(--gold), #6B4F10, transparent); box-shadow: 0 0 14px var(--gold), 0 0 6px var(--gold2); }
+  .slot-machine::after { content: ''; position: absolute; top: 30px; left: 0; right: 0; bottom: 46px; background: linear-gradient(180deg, rgba(27,107,53,0.12), rgba(27,107,53,0.08)); pointer-events: none; }
+  .slot-labels { display: flex; justify-content: center; gap: 20px; margin-bottom: 6px; }
+  .slot-label { font-family: 'Orbitron', monospace; font-size: 0.65rem; color: var(--gold2); letter-spacing: 3px; width: 88px; text-align: center; text-shadow: 0 0 6px rgba(255,165,0,0.5); }
+  .slots-row { display: flex; justify-content: center; gap: 20px; align-items: center; position: relative; z-index: 1; }
+  .slot-reel {
+    width: 88px; height: 80px; background: linear-gradient(180deg, #000 0%, #030d05 40%, #060f07 60%, #000 100%);
+    border: 2px solid rgba(255,215,0,0.5); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;
+    box-shadow: inset 0 0 24px rgba(0,0,0,0.9), 0 0 14px rgba(255,215,0,0.2), 0 0 30px rgba(39,255,20,0.06);
+  }
+  .slot-reel::before, .slot-reel::after { content: ''; position: absolute; left: 0; right: 0; height: 22px; pointer-events: none; z-index: 2; }
+  .slot-reel::before { top: 0; background: linear-gradient(180deg, rgba(0,0,0,0.95), transparent); }
+  .slot-reel::after  { bottom: 0; background: linear-gradient(0deg, rgba(0,0,0,0.95), transparent); }
+  .slot-value { font-family: 'Orbitron', monospace; font-size: 1.8rem; font-weight: 900; color: var(--gold); text-shadow: 0 0 20px var(--gold), 0 0 40px rgba(255,215,0,0.5), 0 0 6px var(--gold3); transition: none; position: relative; z-index: 1; }
+  .slot-value.spinning { animation: spinValue 0.08s linear infinite; }
+  @keyframes spinValue { 0% { transform: translateY(-50%) scaleY(0.5); opacity: 0.3; } 50% { transform: translateY(0) scaleY(1.1); opacity: 1; } 100% { transform: translateY(50%) scaleY(0.5); opacity: 0.3; } }
+  .slot-value.stop-bounce { animation: stopBounce 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes stopBounce { 0% { transform: scale(1.4); } 60% { transform: scale(0.92); } 100% { transform: scale(1); } }
+  .slot-sep { font-family: 'Orbitron', monospace; font-size: 1.4rem; color: rgba(255,215,0,0.5); font-weight: 700; align-self: center; text-shadow: 0 0 8px rgba(255,215,0,0.3); }
+
+  /* SPIN BUTTON */
+  .spin-btn {
+    display: block; width: 100%; margin-top: 12px; font-family: 'Orbitron', monospace; font-size: 0.9rem; font-weight: 900; padding: 13px; border-radius: 8px; border: 1px solid rgba(255,215,0,0.3); cursor: pointer;
+    background: linear-gradient(180deg, #2d8a1e 0%, #1a6010 50%, #236b18 100%); color: var(--gold3);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5), 0 0 20px rgba(39,255,20,0.15), inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -2px 0 rgba(0,0,0,0.3);
+    letter-spacing: 2px; transition: all 0.2s; text-transform: uppercase; text-shadow: 0 0 10px rgba(255,236,110,0.5), 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .spin-btn:hover { transform: translateY(-2px); background: linear-gradient(180deg, #35a020 0%, #1e7012 50%, #2a7c1c 100%); box-shadow: 0 6px 25px rgba(0,0,0,0.5), 0 0 30px rgba(39,255,20,0.25), inset 0 1px 0 rgba(255,255,255,0.2); }
+  .spin-btn:active { transform: translateY(0); box-shadow: 0 2px 10px rgba(0,0,0,0.5), inset 0 2px 4px rgba(0,0,0,0.4); }
+  .spin-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  /* PROBLEM DISPLAY */
+  .problem-card { background: linear-gradient(135deg, #0b2e12, #0e3b1c); border: 1px solid rgba(255,215,0,0.3); border-radius: 12px; padding: 16px 20px; text-align: center; margin-bottom: 14px; box-shadow: 0 0 20px rgba(255,215,0,0.08), inset 0 1px 0 rgba(255,215,0,0.1); position: relative; overflow: hidden; }
+  .problem-card::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent, transparent 20px, rgba(255,255,255,0.008) 20px, rgba(255,255,255,0.008) 21px); pointer-events: none; }
+  .problem-label { font-size: 0.65rem; color: var(--gold2); letter-spacing: 3px; font-family: 'Space Mono', monospace; text-transform: uppercase; margin-bottom: 8px; text-shadow: 0 0 6px rgba(255,165,0,0.4); }
+  .problem-expr { font-family: 'Space Mono', monospace; font-size: clamp(1.6rem, 6vw, 2.4rem); font-weight: 700; color: var(--text); letter-spacing: 1px; text-shadow: 0 0 20px rgba(255,255,255,0.15), 0 0 40px rgba(39,255,20,0.1); position: relative; z-index: 1; }
+
+  /* ANSWER AREA */
+  .answer-card { background: linear-gradient(135deg, #0a2810, #123420); border: 1px solid rgba(255,215,0,0.25); border-radius: 12px; padding: 16px 12px 14px; margin-bottom: 12px; text-align: center; box-shadow: 0 0 20px rgba(39,255,20,0.06), inset 0 1px 0 rgba(255,215,0,0.08); }
+  .answer-label { font-size: 0.65rem; color: var(--green-light); letter-spacing: 3px; font-family: 'Space Mono', monospace; margin-bottom: 10px; text-shadow: 0 0 8px rgba(46,204,113,0.5); }
+  .answer-expr { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; font-family: 'Space Mono', monospace; font-size: clamp(1.2rem, 5vw, 1.9rem); font-weight: 700; min-height: 56px; }
+  .ans-fixed { color: rgba(255,215,0,0.6); }
+  .ans-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 46px; background: rgba(0,0,0,0.5); border: 2px solid rgba(255,215,0,0.3); border-radius: 6px; cursor: pointer; font-family: 'Space Mono', monospace; font-size: 1.2rem; font-weight: 700; color: var(--gold); transition: all 0.15s; padding: 0 6px; position: relative; }
+  .ans-slot.active { border-color: var(--gold); box-shadow: 0 0 18px rgba(255,215,0,0.7), 0 0 6px var(--gold3); background: rgba(255,215,0,0.1); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 14px rgba(255,215,0,0.5); } 50% { box-shadow: 0 0 28px rgba(255,215,0,0.9), 0 0 10px var(--gold2); } }
+  .ans-slot.filled { border-color: var(--green-light); background: rgba(46,204,113,0.1); }
+  .ans-slot.correct { border-color: var(--green-neon); background: rgba(57,255,20,0.12); color: var(--green-neon); box-shadow: 0 0 16px rgba(57,255,20,0.5); }
+  .ans-slot.wrong { border-color: var(--red); background: rgba(255,58,80,0.12); color: var(--red); box-shadow: 0 0 14px rgba(255,58,80,0.5); animation: shake 0.4s ease; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 60% { transform: translateX(6px); } }
+  .ans-cursor { width: 2px; height: 1.1em; background: var(--gold); animation: blink 0.8s step-end infinite; display: inline-block; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* NUMBER PAD */
+  .numpad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 10px; }
+  .num-btn { font-family: 'Orbitron', monospace; font-size: 1rem; font-weight: 700; padding: 14px 0; border-radius: 8px; border: 1px solid rgba(255,215,0,0.2); background: linear-gradient(180deg, #173d20 0%, #0d2912 100%); color: var(--gold3); cursor: pointer; transition: all 0.12s; user-select: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08); text-shadow: 0 0 8px rgba(255,236,110,0.4); }
+  .num-btn:hover { background: linear-gradient(180deg, #1e5029 0%, #122e16 100%); box-shadow: 0 0 12px rgba(255,215,0,0.2); }
+  .num-btn:active { transform: scale(0.95); box-shadow: inset 0 2px 6px rgba(0,0,0,0.5); }
+  .action-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .action-btn { font-family: 'Noto Sans JP', sans-serif; font-size: 0.78rem; font-weight: 700; padding: 11px 6px; border-radius: 8px; border: none; cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+  .btn-clear { background: rgba(255,58,80,0.18); color: var(--red); border: 1px solid rgba(255,58,80,0.35); }
+  .btn-clear:hover { background: rgba(255,58,80,0.32); box-shadow: 0 0 12px rgba(255,58,80,0.3); }
+  .btn-back  { background: rgba(255,165,0,0.15); color: var(--gold2); border: 1px solid rgba(255,165,0,0.35); }
+  .btn-back:hover { background: rgba(255,165,0,0.28); box-shadow: 0 0 12px rgba(255,165,0,0.3); }
+  .btn-judge { background: linear-gradient(180deg, #2d8a1e, #1a5c10); color: var(--gold3); border: 1px solid rgba(255,215,0,0.35); font-size: 0.82rem; text-shadow: 0 0 8px rgba(255,236,110,0.4); }
+  .btn-judge:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(39,255,20,0.3), 0 0 16px rgba(255,215,0,0.2); }
+  .btn-judge:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  /* HINT */
+  .hint-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .hint-toggle { font-size: 0.7rem; font-family: 'Space Mono', monospace; background: none; border: 1px solid rgba(139,184,152,0.4); color: var(--text2); padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: all 0.2s; }
+  .hint-toggle.on { border-color: var(--gold2); color: var(--gold2); background: rgba(255,165,0,0.1); }
+  .hint-box { background: rgba(27,107,53,0.15); border: 1px solid rgba(255,215,0,0.2); border-radius: 10px; padding: 10px 14px; font-size: 0.78rem; color: var(--gold2); line-height: 1.6; margin-bottom: 10px; }
+
+  /* Stats (practice mode) */
+  .stats-row { display: flex; gap: 16px; justify-content: center; font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--text2); margin-bottom: 8px; }
+  .stat-item { display: flex; gap: 5px; align-items: center; }
+  .stat-val { color: var(--gold); font-weight: 700; text-shadow: 0 0 6px rgba(255,215,0,0.4); }
+
+  /* RESULT OVERLAY */
+  .result-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; background: rgba(0,10,3,0.75); backdrop-filter: blur(6px); animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .result-card { background: linear-gradient(180deg, #0b2e12 0%, #071a0d 100%); border-radius: 20px; padding: 28px 36px; text-align: center; max-width: 400px; width: 92%; position: relative; overflow: hidden; max-height: 92vh; overflow-y: auto; }
+  .result-card::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent, transparent 18px, rgba(255,255,255,0.01) 18px, rgba(255,255,255,0.01) 19px); pointer-events: none; }
+  .result-card.win  { border: 3px solid; border-image: linear-gradient(135deg, #6B4F10, var(--gold), var(--gold2), var(--gold), #6B4F10) 1; box-shadow: 0 0 60px rgba(255,215,0,0.35), 0 0 20px rgba(39,255,20,0.1); }
+  .result-card.lose { border: 3px solid var(--red); box-shadow: 0 0 30px rgba(255,58,80,0.25); }
+  .result-card.gameover { border: 3px solid var(--purple); box-shadow: 0 0 60px rgba(192,91,255,0.3); }
+  .result-emoji { font-size: 3rem; margin-bottom: 10px; position: relative; z-index: 1; }
+  .result-title { font-family: 'Orbitron', monospace; font-size: 1.6rem; font-weight: 900; margin-bottom: 6px; position: relative; z-index: 1; }
+  .result-card.win .result-title  { color: var(--gold); text-shadow: 0 0 20px var(--gold), 0 0 40px rgba(255,215,0,0.5); }
+  .result-card.lose .result-title { color: var(--red); }
+  .result-card.gameover .result-title { color: var(--purple); text-shadow: 0 0 20px var(--purple); }
+  .result-sub { font-size: 0.85rem; color: var(--text2); margin-bottom: 16px; position: relative; z-index: 1; }
+  .result-answer { font-family: 'Space Mono', monospace; font-size: 1.1rem; color: var(--green-neon); margin-bottom: 14px; text-shadow: 0 0 10px rgba(57,255,20,0.4); position: relative; z-index: 1; }
+  .result-explain { background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; color: var(--text2); text-align: left; line-height: 1.6; margin-bottom: 16px; border: 1px solid rgba(255,215,0,0.12); position: relative; z-index: 1; }
+  .result-btn { display: inline-block; padding: 12px 32px; border-radius: 8px; border: none; cursor: pointer; font-family: 'Orbitron', monospace; font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; transition: all 0.2s; position: relative; z-index: 1; }
+  .result-btn.next  { background: linear-gradient(180deg, #2d8a1e, #1a5c10); color: var(--gold3); border: 1px solid rgba(255,215,0,0.35); text-shadow: 0 0 8px rgba(255,236,110,0.4); }
+  .result-btn.next:hover { box-shadow: 0 4px 20px rgba(39,255,20,0.3); transform: translateY(-2px); }
+  .result-btn.retry { background: rgba(255,58,80,0.18); color: var(--red); border: 1px solid rgba(255,58,80,0.5); }
+  .result-btn.retry:hover { background: rgba(255,58,80,0.35); }
+  .result-btn.home { background: rgba(192,91,255,0.18); color: var(--purple); border: 1px solid rgba(192,91,255,0.5); margin-top: 8px; }
+  .result-btn.home:hover { background: rgba(192,91,255,0.35); }
+
+  /* Final score display */
+  .final-score-big {
+    margin: 16px 0 8px; position: relative; z-index: 1;
+  }
+  .final-score-big-label {
+    font-family: 'Space Mono', monospace; font-size: 0.75rem; color: var(--text2);
+    letter-spacing: 3px; text-transform: uppercase; margin-bottom: 6px;
+  }
+  .final-score-big-val {
+    font-family: 'Orbitron', monospace; font-size: clamp(3rem, 14vw, 5rem); font-weight: 900;
+    background: linear-gradient(135deg, #8B6914, var(--gold3), var(--gold), var(--gold2), var(--gold3), #8B6914);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    filter: drop-shadow(0 0 20px rgba(255,215,0,0.7));
+    line-height: 1.1;
+    animation: scorePulse 2s ease-in-out infinite;
+  }
+  @keyframes scorePulse {
+    0%,100% { filter: drop-shadow(0 0 20px rgba(255,215,0,0.7)); }
+    50%      { filter: drop-shadow(0 0 40px rgba(255,215,0,1)) drop-shadow(0 0 10px rgba(255,236,110,0.8)); }
+  }
+  .final-score-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 12px 0; position: relative; z-index: 1; }
+  .final-score-item { background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px 6px; border: 1px solid rgba(255,215,0,0.15); }
+  .final-score-label { font-size: 0.58rem; color: var(--text2); font-family: 'Space Mono', monospace; letter-spacing: 1px; margin-bottom: 4px; }
+  .final-score-val { font-family: 'Orbitron', monospace; font-size: 1.2rem; font-weight: 900; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,0.4); }
+
+  /* CONFETTI */
+  .confetti-piece { position: fixed; width: 10px; height: 10px; border-radius: 2px; animation: confettiFall linear forwards; pointer-events: none; z-index: 200; }
+  @keyframes confettiFall { 0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; } }
+
+  @media (max-width: 400px) {
+    .numpad { grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .num-btn { padding: 12px 0; font-size: 0.9rem; }
+    .slot-reel { width: 72px; height: 70px; }
+    .slot-value { font-size: 1.5rem; }
+    .mode-cards { flex-direction: column; align-items: center; }
+    .mode-card { min-width: 280px; }
+  }
+</style>
+</head>
+<body>
+<div class="casino-frame"></div>
+<div class="corner-deco tl"><svg viewBox="0 0 60 60" fill="none"><path d="M5 5 L55 5 L55 15 M5 5 L5 55 L15 55" stroke="#FFD700" stroke-width="2"/><circle cx="5" cy="5" r="3" fill="#FFD700"/><path d="M20 20 Q30 10 40 20 Q50 30 40 40 Q30 50 20 40 Q10 30 20 20Z" stroke="#FFD700" stroke-width="1" opacity="0.5" fill="none"/></svg></div>
+<div class="corner-deco tr"><svg viewBox="0 0 60 60" fill="none"><path d="M5 5 L55 5 L55 15 M5 5 L5 55 L15 55" stroke="#FFD700" stroke-width="2"/><circle cx="5" cy="5" r="3" fill="#FFD700"/><path d="M20 20 Q30 10 40 20 Q50 30 40 40 Q30 50 20 40 Q10 30 20 20Z" stroke="#FFD700" stroke-width="1" opacity="0.5" fill="none"/></svg></div>
+<div class="corner-deco bl"><svg viewBox="0 0 60 60" fill="none"><path d="M5 5 L55 5 L55 15 M5 5 L5 55 L15 55" stroke="#FFD700" stroke-width="2"/><circle cx="5" cy="5" r="3" fill="#FFD700"/><path d="M20 20 Q30 10 40 20 Q50 30 40 40 Q30 50 20 40 Q10 30 20 20Z" stroke="#FFD700" stroke-width="1" opacity="0.5" fill="none"/></svg></div>
+<div class="corner-deco br"><svg viewBox="0 0 60 60" fill="none"><path d="M5 5 L55 5 L55 15 M5 5 L5 55 L15 55" stroke="#FFD700" stroke-width="2"/><circle cx="5" cy="5" r="3" fill="#FFD700"/><path d="M20 20 Q30 10 40 20 Q50 30 40 40 Q30 50 20 40 Q10 30 20 20Z" stroke="#FFD700" stroke-width="1" opacity="0.5" fill="none"/></svg></div>
+<div class="stars" id="stars"></div>
+
+<!-- Combo popup -->
+<div class="combo-popup" id="comboPopup"></div>
+<!-- Time bonus popup -->
+<div class="time-bonus" id="timeBonus"></div>
+
+<div class="app">
+  <!-- Title -->
+  <div class="title-area">
+    <div class="title-main">🎰 FACTOR SLOT</div>
+    <div class="title-sub">因数分解スロット</div>
+    <div class="neon-line"></div>
+    <div class="suits-deco">♠ ♥ ♣ ♦</div>
+  </div>
+
+  <!-- ===== MODE SELECT SCREEN ===== -->
+  <div id="modeSelectScreen">
+    <div class="mode-select-title">— モードを選択 —</div>
+    <div class="mode-cards">
+      <div class="mode-card practice" onclick="startPractice()">
+        <span class="mode-icon">📚</span>
+        <div class="mode-name">PRACTICE</div>
+        <div class="mode-desc">練習モード。難易度を自由に選んでじっくり取り組もう。ヒントあり。</div>
+        <span class="mode-badge">FREE PLAY</span>
+      </div>
+      <div class="mode-card attack" onclick="startAttack()">
+        <span class="mode-icon">⏱️</span>
+        <div class="mode-name">TIME ATTACK</div>
+        <div class="mode-desc">本番モード。60秒タイムアタック！正解するたびに時間が増え、連続正解でボーナス得点！</div>
+        <span class="mode-badge">60 SEC START</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PRACTICE SCREEN ===== -->
+  <div id="practiceScreen">
+    <button class="back-btn" onclick="goHome()">← モード選択に戻る</button>
+    <div class="diff-row">
+      <button class="diff-btn easy active" data-diff="easy">EASY</button>
+      <button class="diff-btn normal" data-diff="normal">NORMAL</button>
+      <button class="diff-btn hard" data-diff="hard">HARD</button>
+      <button class="diff-btn expert" data-diff="expert">EXPERT</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-item">問題数 <span class="stat-val" id="p_statTotal">0</span></div>
+      <div class="stat-item">正解 <span class="stat-val" id="p_statCorrect">0</span></div>
+      <div class="stat-item">連続 <span class="stat-val" id="p_statStreak">0</span></div>
+    </div>
+    <div class="slot-machine" id="practiceSlotMachine">
+      <div class="slot-labels">
+        <div class="slot-label">a</div>
+        <div class="slot-label" style="width:16px"></div>
+        <div class="slot-label">b</div>
+        <div class="slot-label" style="width:16px"></div>
+        <div class="slot-label">c</div>
+      </div>
+      <div class="slots-row">
+        <div class="slot-reel"><span class="slot-value" id="p_slotA">?</span></div>
+        <div class="slot-sep">×²+</div>
+        <div class="slot-reel"><span class="slot-value" id="p_slotB">?</span></div>
+        <div class="slot-sep">x+</div>
+        <div class="slot-reel"><span class="slot-value" id="p_slotC">?</span></div>
+      </div>
+      <button class="spin-btn" id="p_spinBtn" onclick="spinSlots('practice')">🎰 スロットを回す！</button>
+    </div>
+    <div class="problem-card" id="p_problemCard" style="display:none">
+      <div class="problem-label">▶ 因数分解せよ ◀</div>
+      <div class="problem-expr" id="p_problemExpr"></div>
+    </div>
+    <div class="answer-card" id="p_answerCard" style="display:none">
+      <div class="answer-label">▶ 答えを入力 ◀</div>
+      <div class="answer-expr" id="p_answerExpr"></div>
+    </div>
+    <div class="hint-row" id="p_hintRow" style="display:none">
+      <button class="hint-toggle" id="p_hintToggle" onclick="toggleHint()">💡 ヒント OFF</button>
+    </div>
+    <div class="hint-box" id="p_hintBox" style="display:none"></div>
+    <div id="p_numpadArea" style="display:none">
+      <div class="numpad">
+        <button class="num-btn" onclick="inputNum('1','practice')">1</button>
+        <button class="num-btn" onclick="inputNum('2','practice')">2</button>
+        <button class="num-btn" onclick="inputNum('3','practice')">3</button>
+        <button class="num-btn" onclick="inputNum('4','practice')">4</button>
+        <button class="num-btn" onclick="inputNum('5','practice')">5</button>
+        <button class="num-btn" onclick="inputNum('6','practice')">6</button>
+        <button class="num-btn" onclick="inputNum('7','practice')">7</button>
+        <button class="num-btn" onclick="inputNum('8','practice')">8</button>
+        <button class="num-btn" onclick="inputNum('9','practice')">9</button>
+        <button class="num-btn" onclick="inputNum('0','practice')">0</button>
+      </div>
+      <div class="action-row">
+        <button class="action-btn btn-clear" onclick="clearCurrent('practice')">🗑 クリア</button>
+        <button class="action-btn btn-back"  onclick="backspace('practice')">⌫ 1つ戻る</button>
+        <button class="action-btn btn-judge" id="p_judgeBtn" onclick="judge('practice')" disabled>✓ 判定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ATTACK SCREEN ===== -->
+  <div id="attackScreen">
+    <button class="back-btn" onclick="goHome()">← モード選択に戻る</button>
+
+    <!-- Timer -->
+    <div class="timer-container">
+      <div class="timer-label-row">
+        <span class="timer-label">⏱ TIME</span>
+        <span class="timer-display" id="a_timerDisplay">60.0</span>
+      </div>
+      <div class="timer-bar-bg">
+        <div class="timer-bar" id="a_timerBar" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="attack-stats">
+      <div class="attack-stat">
+        <div class="attack-stat-label">SCORE</div>
+        <div class="attack-stat-val score" id="a_score">0</div>
+      </div>
+      <div class="attack-stat">
+        <div class="attack-stat-label">COMBO</div>
+        <div class="attack-stat-val combo" id="a_combo">0</div>
+      </div>
+      <div class="attack-stat">
+        <div class="attack-stat-label">CORRECT</div>
+        <div class="attack-stat-val" id="a_correct">0</div>
+      </div>
+    </div>
+
+    <!-- Level -->
+    <div class="level-row">
+      <span class="level-label">LV</span>
+      <span class="level-val" id="a_level">1</span>
+      <div class="level-progress-bg">
+        <div class="level-progress" id="a_levelProgress" style="width:0%"></div>
+      </div>
+      <span class="next-level-label">次LVまで <span id="a_nextLv">5</span>問</span>
+    </div>
+
+    <!-- Slot Machine -->
+    <div class="slot-machine">
+      <div class="slot-labels">
+        <div class="slot-label">a</div>
+        <div class="slot-label" style="width:16px"></div>
+        <div class="slot-label">b</div>
+        <div class="slot-label" style="width:16px"></div>
+        <div class="slot-label">c</div>
+      </div>
+      <div class="slots-row">
+        <div class="slot-reel"><span class="slot-value" id="a_slotA">?</span></div>
+        <div class="slot-sep">×²+</div>
+        <div class="slot-reel"><span class="slot-value" id="a_slotB">?</span></div>
+        <div class="slot-sep">x+</div>
+        <div class="slot-reel"><span class="slot-value" id="a_slotC">?</span></div>
+      </div>
+      <button class="spin-btn" id="a_spinBtn" onclick="spinSlots('attack')" style="display:none">▶ 次の問題へ</button>
+    </div>
+
+    <!-- Problem -->
+    <div class="problem-card" id="a_problemCard" style="display:none">
+      <div class="problem-label">▶ 因数分解せよ ◀</div>
+      <div class="problem-expr" id="a_problemExpr"></div>
+    </div>
+    <div class="answer-card" id="a_answerCard" style="display:none">
+      <div class="answer-label">▶ 答えを入力 ◀</div>
+      <div class="answer-expr" id="a_answerExpr"></div>
+    </div>
+    <div id="a_numpadArea" style="display:none">
+      <div class="numpad">
+        <button class="num-btn" onclick="inputNum('1','attack')">1</button>
+        <button class="num-btn" onclick="inputNum('2','attack')">2</button>
+        <button class="num-btn" onclick="inputNum('3','attack')">3</button>
+        <button class="num-btn" onclick="inputNum('4','attack')">4</button>
+        <button class="num-btn" onclick="inputNum('5','attack')">5</button>
+        <button class="num-btn" onclick="inputNum('6','attack')">6</button>
+        <button class="num-btn" onclick="inputNum('7','attack')">7</button>
+        <button class="num-btn" onclick="inputNum('8','attack')">8</button>
+        <button class="num-btn" onclick="inputNum('9','attack')">9</button>
+        <button class="num-btn" onclick="inputNum('0','attack')">0</button>
+      </div>
+      <div class="action-row">
+        <button class="action-btn btn-clear" onclick="clearCurrent('attack')">🗑 クリア</button>
+        <button class="action-btn btn-back"  onclick="backspace('attack')">⌫ 1つ戻る</button>
+        <button class="action-btn btn-judge" id="a_judgeBtn" onclick="judge('attack')" disabled>✓ 判定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Result Overlay -->
+<div class="result-overlay" id="resultOverlay" style="display:none">
+  <div class="result-card" id="resultCard">
+    <div class="result-emoji" id="resultEmoji"></div>
+    <div class="result-title" id="resultTitle"></div>
+    <div class="result-sub" id="resultSub"></div>
+    <div class="result-answer" id="resultAnswer"></div>
+    <div class="result-explain" id="resultExplain" style="display:none"></div>
+    <!-- 大スコア表示（ゲームオーバー時） -->
+    <div class="final-score-big" id="finalScoreBig" style="display:none">
+      <div class="final-score-big-label">FINAL SCORE</div>
+      <div class="final-score-big-val" id="finalScoreBigVal">0</div>
+    </div>
+    <!-- サブスタッツ -->
+    <div class="final-score-grid" id="finalScoreGrid" style="display:none">
+      <div class="final-score-item"><div class="final-score-label">CORRECT</div><div class="final-score-val" id="finalCorrect">0</div></div>
+      <div class="final-score-item"><div class="final-score-label">BEST COMBO</div><div class="final-score-val" id="finalCombo">0</div></div>
+      <div class="final-score-item"><div class="final-score-label">MAX LEVEL</div><div class="final-score-val" id="finalLevel">1</div></div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap" id="resultBtns">
+      <button class="result-btn retry" id="retryBtn" onclick="retry()" style="display:none">↺ もう一度</button>
+      <button class="result-btn next"  id="nextBtn"  onclick="nextProblem()">▶ 次の問題</button>
+      <button class="result-btn home"  id="homeBtn"  onclick="goHome()" style="display:none">🏠 ホームへ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======================= FLOATING SUITS =======================
+(function(){
+  const c=document.getElementById('stars');
+  const suits=['♠','♥','♣','♦','★','♠','♦'];
+  for(let i=0;i<40;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    const sz=Math.random()*1.4+0.6;
+    s.textContent=suits[Math.floor(Math.random()*suits.length)];
+    s.style.cssText=`--sz:${sz}rem;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${4+Math.random()*8}s;--op:${0.15+Math.random()*0.25};animation-delay:${Math.random()*8}s`;
+    c.appendChild(s);
+  }
+})();
+
+// ======================= GLOBAL STATE =======================
+let currentMode = null; // 'practice' | 'attack'
+let difficulty = 'easy';
+
+// Practice state
+let p_currentProblem = null, p_blanks = [], p_activeSlotIdx = 0, p_hintVisible = false, p_spinning = false;
+let p_stats = {total:0, correct:0, streak:0};
+
+// Attack state
+let a_currentProblem = null, a_blanks = [], a_activeSlotIdx = 0, a_spinning = false;
+let a_judging = false; // 判定中フラグ（連打防止）
+let a_timeRemaining = 60.0;
+let a_timerInterval = null;
+let a_score = 0, a_combo = 0, a_bestCombo = 0, a_correct = 0;
+let a_questionsAnswered = 0; // total answered in attack (for leveling)
+let a_level = 1;
+let a_levelProgress = 0; // correct answers in current level
+const QUESTIONS_PER_LEVEL = 1; // correct answers needed to level up
+const MAX_LEVEL = 30;
+const INITIAL_TIME = 60.0;
+const MAX_TIME = 180.0;
+
+// ======================= SCREEN MANAGEMENT =======================
+function goHome(){
+  stopTimer();
+  document.getElementById('modeSelectScreen').style.display='flex';
+  document.getElementById('practiceScreen').style.display='none';
+  document.getElementById('attackScreen').style.display='none';
+  document.getElementById('resultOverlay').style.display='none';
+  currentMode=null;
+  p_spinning=false; a_spinning=false;
+}
+
+function startPractice(){
+  currentMode='practice';
+  document.getElementById('modeSelectScreen').style.display='none';
+  document.getElementById('practiceScreen').style.display='block';
+  document.getElementById('attackScreen').style.display='none';
+}
+
+function startAttack(){
+  currentMode='attack';
+  document.getElementById('modeSelectScreen').style.display='none';
+  document.getElementById('practiceScreen').style.display='none';
+  document.getElementById('attackScreen').style.display='block';
+  initAttack();
+}
+
+// ======================= PROBLEM GENERATION =======================
+function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// 最大公約数（共通因数チェック用）
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ const t=b; b=a%b; a=t; } return a; }
+function gcd3(a,b,c){ return gcd(gcd(a,b),c); }
+
+// Attack level → settings (LV1〜30, 1問で1レベルアップ)
+// LV1-3:  (x+p)(x+q), p,q∈[1,4],   符号+のみ
+// LV4-6:  (x+p)(x+q), p,q∈[1,8],   符号+のみ
+// LV7-10: (x+p)(x+q), p,q∈[1,10],  +とー混在
+// LV11-15:(x+p)(x+q), p,q∈[1,15],  +ー増加
+// LV16-20:(x+p)(x+q), p,q∈[1,30],  +ーさらに増加
+// LV21-24:(x+p)(x+q), p,q∈[1,50],  +ー多め（かなり大きい数）
+// LV25-27:(x+p)(x+q), p,q∈[1,80],  超大きい係数
+// LV28-30: ax²型 (ax²+bx+c), a∈[2,6], 係数も大きめ
+function attackCoefRange(level){
+  if(level<=3)  return {max:4,  negChance:0,    axType:false};
+  if(level<=6)  return {max:8,  negChance:0,    axType:false};
+  if(level===7) return {max:10, negChance:0.3,  axType:false};
+  if(level===8) return {max:10, negChance:0.4,  axType:false};
+  if(level===9) return {max:12, negChance:0.45, axType:false};
+  if(level===10)return {max:12, negChance:0.5,  axType:false};
+  if(level<=12) return {max:15, negChance:0.5,  axType:false};
+  if(level<=15) return {max:20, negChance:0.55, axType:false};
+  if(level<=17) return {max:25, negChance:0.6,  axType:false};
+  if(level<=20) return {max:30, negChance:0.6,  axType:false};
+  if(level<=22) return {max:40, negChance:0.65, axType:false};
+  if(level<=24) return {max:50, negChance:0.65, axType:false};
+  if(level<=27) return {max:80, negChance:0.7,  axType:false};
+  return {max:15, negChance:0.55, axType:true};  // LV28-30: ax²型
+}
+
+function generateAttackProblem(level){
+  const cfg = attackCoefRange(level);
+
+  if(cfg.axType){
+    // LV28-30: (px+q)(rx+s), p,r∈[2,6], 係数大きめ
+    let attempts=0;
+    while(attempts++<300){
+      const aCoefs=[2,2,2,3,3,4,5,6];
+      const p=pick(aCoefs), r=pick(aCoefs);
+      if(p*r===1) continue;
+      const q=randInt(1,cfg.max), s=randInt(1,cfg.max);
+      const signs=[[1,1],[1,-1],[-1,1],[-1,-1]];
+      const [sq,ss]=pick(signs);
+      const qq=q*sq, ss_=s*ss;
+      if(qq===0||ss_===0) continue;
+      const a=p*r, b=p*ss_+r*qq, c=qq*ss_;
+      if(a===1) continue;
+      if(gcd3(a,b,c)>1) continue; // 共通因数でくくれる問題を除外
+      return {a,b,c,p,q:qq,r,s:ss_,type:'ax',diff:'attack',level};
+    }
+    return generateAttackProblem(27);
+  }
+
+  // x²係数=1: (x+p)(x+q)
+  let p = randInt(1, cfg.max);
+  let q = randInt(1, cfg.max);
+  if(Math.random() < cfg.negChance) p = -p;
+  if(Math.random() < cfg.negChance) q = -q;
+  // LV1-6: 必ず正
+  if(level<=6){ p=Math.abs(p); q=Math.abs(q); }
+  // p+q=0 になる自明ケースを避ける
+  if(p+q===0){ q=randInt(1,cfg.max); if(level>=7 && Math.random()<cfg.negChance) q=-q; }
+  const a=1, b=p+q, c=p*q;
+  return {a,b,c,p,q,r:1,s:1,type:'easy',diff:'attack',level};
+}
+
+function generateProblem(diff){
+  if(diff==='easy'){
+    const p=randInt(1,9), q=randInt(1,9);
+    const a=1, b=p+q, c=p*q;
+    return {a,b,c,p,q,r:1,s:1,type:'easy',diff};
+  }
+  if(diff==='normal'){
+    let p,q;
+    const mode=randInt(0,3);
+    if(mode===0){ p=randInt(1,9); q=randInt(1,9); }
+    else if(mode===1){ p=-randInt(1,9); q=randInt(1,9); }
+    else if(mode===2){ p=randInt(1,9); q=-randInt(1,9); }
+    else { p=-randInt(1,9); q=-randInt(1,9); }
+    if(p===0||q===0){ p=2;q=-3; }
+    const a=1, b=p+q, c=p*q;
+    return {a,b,c,p,q,r:1,s:1,type:'easy',diff};
+  }
+  if(diff==='hard'){
+    let attempts=0;
+    while(attempts++<400){
+      const p=randInt(1,5), r=randInt(1,5);
+      const q=randInt(1,9), s=randInt(1,9);
+      const qs=pick([[q,s],[q,-s],[-q,s],[-q,-s]]);
+      const [qq,ss]=qs;
+      if(qq===0||ss===0) continue;
+      const a=p*r, b=p*ss+r*qq, c=qq*ss;
+      if(a===0||c===0) continue;
+      // a,b,cに共通因数があれば除外（全体をくくれる問題を出さない）
+      if(gcd3(a,b,c)>1) continue;
+      return {a,b,c,p,q:qq,r,s:ss,type:'ax',diff};
+    }
+    return generateProblem('normal');
+  }
+  if(diff==='expert'){
+    let attempts=0;
+    while(attempts++<500){
+      const p=randInt(1,9), r=randInt(1,9);
+      const q=randInt(1,15), s=randInt(1,15);
+      const qs=pick([[q,s],[q,-s],[-q,s],[-q,-s]]);
+      const [qq,ss]=qs;
+      if(qq===0||ss===0) continue;
+      const a=p*r, b=p*ss+r*qq, c=qq*ss;
+      if(a===0||c===0) continue;
+      if(a===1) continue;
+      // a,b,cに共通因数があれば除外
+      if(gcd3(a,b,c)>1) continue;
+      return {a,b,c,p,q:qq,r,s:ss,type:'ax',diff};
+    }
+    return generateProblem('hard');
+  }
+}
+
+// ======================= FORMAT =======================
+function formatExpr(a,b,c){
+  let parts=[];
+  if(a===1) parts.push('x²'); else if(a===-1) parts.push('-x²'); else parts.push(a+'x²');
+  if(b>0) parts.push('+'+(b===1?'x':b+'x')); else if(b<0) parts.push(b===-1?'-x':b+'x');
+  if(c>0) parts.push('+'+c); else if(c<0) parts.push(String(c));
+  return parts.join('');
+}
+function formatFactor(p,q){
+  let coef=p===1?'x':p===-1?'-x':p+'x';
+  let rest=q>0?'+'+q:q<0?String(q):'';
+  return '('+coef+rest+')';
+}
+
+// ======================= SLOT SPIN =======================
+function spinSlots(mode){
+  const spinning = mode==='practice' ? p_spinning : a_spinning;
+  if(spinning) return;
+
+  const pfx = mode==='practice' ? 'p_' : 'a_';
+  if(mode==='practice') p_spinning=true; else a_spinning=true;
+
+  const spinBtn = document.getElementById(pfx+'spinBtn');
+  if(spinBtn) spinBtn.disabled=true;
+  document.getElementById(pfx+'problemCard').style.display='none';
+  document.getElementById(pfx+'answerCard').style.display='none';
+  document.getElementById(pfx+'numpadArea').style.display='none';
+  if(mode==='practice'){
+    document.getElementById('p_hintRow').style.display='none';
+    document.getElementById('p_hintBox').style.display='none';
+    p_hintVisible=false;
+    document.getElementById('p_hintToggle').classList.remove('on');
+    document.getElementById('p_hintToggle').textContent='💡 ヒント OFF';
+    p_currentProblem = generateProblem(difficulty);
+  } else {
+    a_currentProblem = generateAttackProblem(a_level);
+    // タイマーが動いていれば一時停止（スピン中は時間を減らさない）
+    if(!a_timerInterval){
+      startTimer();
+    } else {
+      stopTimer(); // スピン中は止める
+    }
+  }
+
+  const prob = mode==='practice' ? p_currentProblem : a_currentProblem;
+  const {a,b,c}=prob;
+  const elA=document.getElementById(pfx+'slotA');
+  const elB=document.getElementById(pfx+'slotB');
+  const elC=document.getElementById(pfx+'slotC');
+  const spins=[elA,elB,elC];
+  spins.forEach(el=>el.classList.add('spinning'));
+
+  const targets=[a,b,c];
+  const delays=[900,1400,2000];
+  delays.forEach((delay,i)=>{
+    setTimeout(()=>{
+      spins[i].classList.remove('spinning');
+      spins[i].textContent=targets[i];
+      spins[i].classList.add('stop-bounce');
+      setTimeout(()=>spins[i].classList.remove('stop-bounce'),400);
+      if(i===2){
+        setTimeout(()=>{
+          if(mode==='practice') p_spinning=false; else a_spinning=false;
+          // attackモード：スピン完了後にタイマー再開
+          if(mode==='attack') startTimer();
+          showProblem(mode);
+        },400);
+      }
+    },delay);
+  });
+}
+
+function showProblem(mode){
+  const pfx = mode==='practice' ? 'p_' : 'a_';
+  const prob = mode==='practice' ? p_currentProblem : a_currentProblem;
+  const {a,b,c}=prob;
+  document.getElementById(pfx+'problemExpr').textContent=formatExpr(a,b,c);
+  document.getElementById(pfx+'problemCard').style.display='block';
+  document.getElementById(pfx+'answerCard').style.display='block';
+  document.getElementById(pfx+'numpadArea').style.display='block';
+
+  if(mode==='practice'){
+    document.getElementById('p_hintRow').style.display='flex';
+    const spinBtn=document.getElementById('p_spinBtn');
+    if(spinBtn) spinBtn.disabled=false;
+    p_stats.total++;
+    document.getElementById('p_statTotal').textContent=p_stats.total;
+    buildAnswerBlanks(mode);
+    renderAnswer(mode);
+    updateHint();
+  } else {
+    const spinBtn=document.getElementById('a_spinBtn');
+    if(spinBtn){ spinBtn.style.display='none'; }
+    buildAnswerBlanks(mode);
+    renderAnswer(mode);
+  }
+}
+
+// ======================= ATTACK TIMER =======================
+function initAttack(){
+  stopTimer();
+  a_timeRemaining=INITIAL_TIME;
+  a_score=0; a_combo=0; a_bestCombo=0; a_correct=0;
+  a_questionsAnswered=0; a_level=1; a_levelProgress=0;
+  a_currentProblem=null; a_blanks=[]; a_activeSlotIdx=0;
+  updateAttackUI();
+
+  // Reset slots display
+  document.getElementById('a_slotA').textContent='?';
+  document.getElementById('a_slotB').textContent='?';
+  document.getElementById('a_slotC').textContent='?';
+  document.getElementById('a_problemCard').style.display='none';
+  document.getElementById('a_answerCard').style.display='none';
+  document.getElementById('a_numpadArea').style.display='none';
+  document.getElementById('a_spinBtn').style.display='none';
+  updateTimerDisplay();
+
+  // カウントダウン後に自動スタート
+  showCountdown(()=>{ spinSlots('attack'); });
+}
+
+function showCountdown(callback){
+  const el=document.getElementById('comboPopup');
+  let count=3;
+  el.innerHTML=`<div style="font-size:3rem;color:var(--gold);text-shadow:0 0 30px rgba(255,215,0,0.9);font-family:'Orbitron',monospace">${count}</div>`;
+  el.classList.remove('show');
+  el.style.opacity='1';
+  const iv=setInterval(()=>{
+    count--;
+    if(count>0){
+      el.innerHTML=`<div style="font-size:3rem;color:var(--gold);text-shadow:0 0 30px rgba(255,215,0,0.9);font-family:'Orbitron',monospace">${count}</div>`;
+    } else {
+      clearInterval(iv);
+      el.innerHTML=`<div style="font-size:2.5rem;color:var(--green-neon);text-shadow:0 0 30px rgba(57,255,20,0.9);font-family:'Orbitron',monospace">START!</div>`;
+      setTimeout(()=>{ el.style.opacity='0'; callback(); },600);
+    }
+  },800);
+}
+
+function startTimer(){
+  if(a_timerInterval) clearInterval(a_timerInterval);
+  a_timerInterval = setInterval(()=>{
+    a_timeRemaining -= 0.1;
+    if(a_timeRemaining<=0){
+      a_timeRemaining=0;
+      updateTimerDisplay();
+      stopTimer();
+      gameOver();
+    } else {
+      updateTimerDisplay();
+    }
+  }, 100);
+}
+
+function stopTimer(){
+  if(a_timerInterval){ clearInterval(a_timerInterval); a_timerInterval=null; }
+}
+
+function updateTimerDisplay(){
+  const t=Math.max(0, a_timeRemaining);
+  const disp=document.getElementById('a_timerDisplay');
+  const bar=document.getElementById('a_timerBar');
+  disp.textContent=t.toFixed(1);
+  const pct=(t/MAX_TIME)*100;
+  const barPct=Math.min(100,(t/INITIAL_TIME)*100);
+  bar.style.width=barPct+'%';
+  const danger=t<=10;
+  disp.classList.toggle('danger',danger);
+  bar.classList.toggle('danger',danger);
+}
+
+function addTime(seconds){
+  a_timeRemaining = Math.min(MAX_TIME, a_timeRemaining+seconds);
+  // Show bonus popup
+  const el=document.getElementById('timeBonus');
+  el.textContent='+'+seconds+'秒！';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),1100);
+}
+
+function updateAttackUI(){
+  document.getElementById('a_score').textContent=a_score.toLocaleString();
+  document.getElementById('a_combo').textContent=a_combo;
+  document.getElementById('a_correct').textContent=a_correct;
+  document.getElementById('a_level').textContent=a_level;
+  const progressPct=(a_levelProgress/QUESTIONS_PER_LEVEL)*100;
+  document.getElementById('a_levelProgress').style.width=progressPct+'%';
+  const remaining=a_level>=MAX_LEVEL?'MAX':QUESTIONS_PER_LEVEL-a_levelProgress;
+  document.getElementById('a_nextLv').textContent=remaining;
+}
+
+// ======================= ANSWER BLANKS =======================
+function buildAnswerBlanks(mode){
+  const prob = mode==='practice' ? p_currentProblem : a_currentProblem;
+  const {type,p,q,r,s}=prob;
+  const blanks=[];
+  // 桁数計算用ヘルパー
+  const digits = n => String(Math.abs(n)).length;
+  if(type==='easy'){
+    blanks.push({id:0,value:'',expected:p,digits:digits(p)},
+                {id:1,value:'',expected:q,digits:digits(q)});
+  } else {
+    blanks.push({id:0,value:'',expected:p,digits:digits(p)},
+                {id:1,value:'',expected:q,digits:digits(q)},
+                {id:2,value:'',expected:r,digits:digits(r)},
+                {id:3,value:'',expected:s,digits:digits(s)});
+  }
+  if(mode==='practice'){ p_blanks=blanks; p_activeSlotIdx=0; }
+  else { a_blanks=blanks; a_activeSlotIdx=0; }
+  const pfx=mode==='practice'?'p_':'a_';
+  document.getElementById(pfx+'judgeBtn').disabled=true;
+}
+
+function renderAnswer(mode){
+  const pfx=mode==='practice'?'p_':'a_';
+  const prob=mode==='practice'?p_currentProblem:a_currentProblem;
+  const blanks=mode==='practice'?p_blanks:a_blanks;
+  const activeIdx=mode==='practice'?p_activeSlotIdx:a_activeSlotIdx;
+  const {type}=prob;
+  const el=document.getElementById(pfx+'answerExpr');
+  el.innerHTML='';
+  if(type==='easy'){
+    el.appendChild(fixed('(x'));
+    el.appendChild(signFixed(blanks[0].expected));
+    el.appendChild(blankEl(0,blanks,activeIdx,mode));
+    el.appendChild(fixed(')(x'));
+    el.appendChild(signFixed(blanks[1].expected));
+    el.appendChild(blankEl(1,blanks,activeIdx,mode));
+    el.appendChild(fixed(')'));
+  } else {
+    el.appendChild(fixed('('));
+    el.appendChild(blankEl(0,blanks,activeIdx,mode));
+    el.appendChild(fixed('x'));
+    el.appendChild(signFixed(blanks[1].expected));
+    el.appendChild(blankEl(1,blanks,activeIdx,mode));
+    el.appendChild(fixed(')('));
+    el.appendChild(blankEl(2,blanks,activeIdx,mode));
+    el.appendChild(fixed('x'));
+    el.appendChild(signFixed(blanks[3].expected));
+    el.appendChild(blankEl(3,blanks,activeIdx,mode));
+    el.appendChild(fixed(')'));
+  }
+  const allFilled=blanks.every(b=>b.value!=='');
+  document.getElementById(pfx+'judgeBtn').disabled=!allFilled;
+}
+
+function fixed(txt){ const s=document.createElement('span'); s.className='ans-fixed'; s.textContent=txt; return s; }
+function signFixed(expected){ const s=document.createElement('span'); s.className='ans-fixed'; s.style.margin='0 2px'; s.textContent=expected>=0?' + ':' − '; return s; }
+function blankEl(idx, blanks, activeIdx, mode){
+  const span=document.createElement('span');
+  const d = blanks[idx].digits || 1;
+  const minW = Math.max(44, d * 22 + 20); // 桁数に応じた最小幅
+  span.className='ans-slot'+(idx===activeIdx?' active':'')+(blanks[idx].value!==''?' filled':'');
+  span.id=(mode==='practice'?'p_':'a_')+'blank'+idx;
+  span.style.minWidth = minW + 'px';
+  span.setAttribute('data-idx',idx);
+  span.onclick=()=>{
+    if(mode==='practice') p_activeSlotIdx=idx; else a_activeSlotIdx=idx;
+    renderAnswer(mode);
+  };
+  if(blanks[idx].value===''){
+    if(idx===activeIdx){
+      // カーソル＋桁数分のプレースホルダー
+      const cur=document.createElement('span'); cur.className='ans-cursor'; span.appendChild(cur);
+      if(d>=2){
+        const hint=document.createElement('span');
+        hint.style.cssText='font-size:0.55em;color:rgba(255,215,0,0.35);margin-left:3px;letter-spacing:1px;';
+        hint.textContent='□'.repeat(d);
+        span.appendChild(hint);
+      }
+    } else {
+      // 非アクティブ：桁数分の□を表示
+      span.textContent='□'.repeat(d);
+    }
+  } else { span.textContent=blanks[idx].value; }
+  return span;
+}
+
+function inputNum(ch, mode){
+  const blanks=mode==='practice'?p_blanks:a_blanks;
+  const activeIdx=mode==='practice'?p_activeSlotIdx:a_activeSlotIdx;
+  if(activeIdx>=blanks.length) return;
+  const b=blanks[activeIdx];
+  if(b.value.length<2) b.value=b.value+ch;
+  let newIdx=activeIdx;
+  if(b.value!=='' && activeIdx<blanks.length-1){
+    newIdx=activeIdx+1;
+    while(newIdx<blanks.length && blanks[newIdx].value!='') newIdx++;
+    if(newIdx>=blanks.length) newIdx=blanks.length-1;
+  }
+  if(mode==='practice') p_activeSlotIdx=newIdx; else a_activeSlotIdx=newIdx;
+  renderAnswer(mode);
+}
+
+function clearCurrent(mode){
+  const blanks=mode==='practice'?p_blanks:a_blanks;
+  const activeIdx=mode==='practice'?p_activeSlotIdx:a_activeSlotIdx;
+  if(activeIdx>=blanks.length) return;
+  blanks[activeIdx].value=''; renderAnswer(mode);
+}
+
+function backspace(mode){
+  const blanks=mode==='practice'?p_blanks:a_blanks;
+  let activeIdx=mode==='practice'?p_activeSlotIdx:a_activeSlotIdx;
+  if(activeIdx>=blanks.length) return;
+  const b=blanks[activeIdx];
+  if(b.value.length>0){ b.value=b.value.slice(0,-1); }
+  else if(activeIdx>0){ activeIdx--; blanks[activeIdx].value=''; if(mode==='practice') p_activeSlotIdx=activeIdx; else a_activeSlotIdx=activeIdx; }
+  renderAnswer(mode);
+}
+
+// ======================= JUDGE =======================
+function judge(mode){
+  // 連打防止
+  if(mode==='attack'){
+    if(a_judging) return;
+    a_judging = true;
+  }
+
+  const prob=mode==='practice'?p_currentProblem:a_currentProblem;
+  const blanks=mode==='practice'?p_blanks:a_blanks;
+  const {p,q,r,s,type}=prob;
+  let userVals=blanks.map(b=>parseInt(b.value)||0);
+  let correct=false;
+
+  if(type==='easy'){
+    const [u0,u1]=userVals;
+    const ap=Math.abs(p), aq=Math.abs(q);
+    correct=(u0===ap&&u1===aq)||(u0===aq&&u1===ap);
+  } else {
+    const [u0,u1,u2,u3]=userVals;
+    const ap=Math.abs(p),aq=Math.abs(q),ar=Math.abs(r),as_=Math.abs(s);
+    correct=((u0===ap&&u1===aq&&u2===ar&&u3===as_)||(u0===ar&&u1===as_&&u2===ap&&u3===aq));
+  }
+
+  if(mode==='practice'){
+    if(correct){
+      p_stats.correct++; p_stats.streak++;
+      document.getElementById('p_statCorrect').textContent=p_stats.correct;
+      document.getElementById('p_statStreak').textContent=p_stats.streak;
+      showResult(true, mode);
+    } else {
+      p_stats.streak=0;
+      document.getElementById('p_statStreak').textContent=0;
+      flashWrong(blanks, mode);
+      showResult(false, mode);
+    }
+  } else {
+    // Attack mode
+    if(correct){
+      a_correct++; a_combo++; a_questionsAnswered++;
+      if(a_combo>a_bestCombo) a_bestCombo=a_combo;
+      // Score: base 100, combo multiplier
+      const multi=getComboMultiplier(a_combo);
+      const points=Math.round(100*multi);
+      a_score+=points;
+      // Time bonus: scales with combo
+      const timebonus=getTimeBonus(a_combo, a_level);
+      addTime(timebonus);
+      // Level progress
+      a_levelProgress++;
+      if(a_levelProgress>=QUESTIONS_PER_LEVEL){
+        if(a_level>=MAX_LEVEL){
+          // LV30クリア！
+          updateAttackUI();
+          if(a_combo>=2) showComboPopup(a_combo, points, multi);
+          spawnConfetti();
+          setTimeout(()=>{ a_judging=false; if(currentMode==='attack') gameClear(); }, 400);
+          return;
+        }
+        a_level++; a_levelProgress=0;
+        showLevelUp();
+      }
+      updateAttackUI();
+      // Show combo popup if streak
+      if(a_combo>=2) showComboPopup(a_combo, points, multi);
+      // 正解は解説なし→即次の問題へスピン
+      spawnConfetti();
+      setTimeout(()=>{ a_judging=false; if(currentMode==='attack') spinSlots('attack'); }, 300);
+    } else {
+      a_combo=0;
+      updateAttackUI();
+      flashWrong(blanks, mode);
+      // 不正解：オーバーレイ不要・入力だけリセットして同じ問題を再挑戦
+      setTimeout(()=>{
+        a_blanks.forEach(b=>b.value='');
+        a_activeSlotIdx=0;
+        a_judging=false;
+        renderAnswer('attack');
+      }, 700);
+    }
+  }
+}
+
+function getComboMultiplier(combo){
+  if(combo>=10) return 5;
+  if(combo>=7)  return 4;
+  if(combo>=5)  return 3;
+  if(combo>=3)  return 2;
+  if(combo>=2)  return 1.5;
+  return 1;
+}
+
+function getTimeBonus(combo, level){
+  return 3; // 正解ごとに常に3秒追加
+}
+
+function showComboPopup(combo, points, multi){
+  const el=document.getElementById('comboPopup');
+  const labels=['','','DOUBLE!!','TRIPLE!!!','×4 FEVER!!','×5 COMBO!!!'];
+  let label=combo>=10?'🔥 MAX COMBO x5 🔥':combo>=7?'💥 x4 FEVER':combo>=5?'⚡ x3 COMBO':combo>=3?'✨ x2 COMBO':'👍 COMBO x'+combo;
+  el.innerHTML=`<div style="font-size:1.4rem;color:var(--purple);text-shadow:0 0 20px rgba(192,91,255,0.8)">${label}</div><div style="font-size:1rem;color:var(--gold);margin-top:4px">+${points}pt</div>`;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+function showLevelUp(){
+  const el=document.getElementById('comboPopup');
+  el.innerHTML=`<div style="font-size:1.6rem;color:var(--gold);text-shadow:0 0 20px rgba(255,215,0,0.9)">⬆ LEVEL UP!</div><div style="font-size:0.9rem;color:var(--gold2);margin-top:4px">LV ${a_level} - 問題が難しくなった！</div>`;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),1500);
+}
+
+function showAttackWrong(prob){
+  const overlay=document.getElementById('resultOverlay');
+  const card=document.getElementById('resultCard');
+  overlay.style.display='flex';
+  card.className='result-card lose';
+  document.getElementById('resultEmoji').textContent='😅';
+  document.getElementById('resultTitle').textContent='WRONG!';
+  document.getElementById('resultSub').textContent='コンボリセット！解説を確認してもう一度！';
+  const ansStr = prob.type==='easy'
+    ? `${formatFactor(1,prob.p)}${formatFactor(1,prob.q)}`
+    : `${formatFactor(prob.p,prob.q)}${formatFactor(prob.r,prob.s)}`;
+  document.getElementById('resultAnswer').textContent='正解は: '+ansStr;
+  const explEl=document.getElementById('resultExplain');
+  explEl.style.display='block';
+  explEl.innerHTML=buildExplain(prob);
+  document.getElementById('finalScoreGrid').style.display='none';
+  // 再挑戦ボタンのみ（次の問題ボタンは非表示）
+  document.getElementById('retryBtn').style.display='inline-block';
+  document.getElementById('retryBtn').textContent='↺ もう一度挑戦';
+  document.getElementById('retryBtn').onclick=()=>{
+    document.getElementById('resultOverlay').style.display='none';
+    a_blanks.forEach(b=>b.value='');
+    a_activeSlotIdx=0;
+    renderAnswer('attack');
+  };
+  document.getElementById('nextBtn').style.display='none';
+  document.getElementById('homeBtn').style.display='none';
+}
+
+function flashWrong(blanks, mode){
+  blanks.forEach((_,i)=>{
+    const pfx=mode==='practice'?'p_':'a_';
+    const el=document.getElementById(pfx+'blank'+i);
+    if(el){ el.classList.add('wrong'); setTimeout(()=>el.classList.remove('wrong'),600); }
+  });
+}
+
+// ======================= RESULT =======================
+function showResult(win, mode){
+  const overlay=document.getElementById('resultOverlay');
+  const card=document.getElementById('resultCard');
+  overlay.style.display='flex';
+
+  const finalGrid=document.getElementById('finalScoreGrid');
+  finalGrid.style.display='none';
+  document.getElementById('finalScoreBig').style.display='none';
+  document.getElementById('resultExplain').style.display='none';
+
+  if(mode==='practice'){
+    card.className='result-card '+(win?'win':'lose');
+    document.getElementById('resultEmoji').textContent=win?['🎰','💎','🌟','🎊','👑'][Math.floor(Math.random()*5)]:'😅';
+    const winTitles=['JACKPOT!','PERFECT!','EXCELLENT!','BRILLIANT!'];
+    document.getElementById('resultTitle').textContent=win?winTitles[Math.floor(Math.random()*winTitles.length)]:'WRONG!';
+    document.getElementById('resultSub').textContent=win?'正解です！素晴らしい！':'惜しい！もう一度挑戦してみよう！';
+    const prob=p_currentProblem;
+    const ansStr=prob.type==='easy'?`${formatFactor(1,prob.p)}${formatFactor(1,prob.q)}`:`${formatFactor(prob.p,prob.q)}${formatFactor(prob.r,prob.s)}`;
+    document.getElementById('resultAnswer').textContent=win?'答え: '+ansStr:'正解は: '+ansStr;
+    const explEl=document.getElementById('resultExplain');
+    explEl.style.display='block';
+    explEl.innerHTML=buildExplain(prob);
+    document.getElementById('retryBtn').style.display=win?'none':'inline-block';
+    document.getElementById('nextBtn').style.display='inline-block';
+    document.getElementById('nextBtn').textContent='▶ 次の問題';
+    document.getElementById('homeBtn').style.display='none';
+    if(win) spawnConfetti();
+  }
+}
+
+function buildExplain(prob){
+  const {p,q,type,a,b,c}=prob;
+  if(type==='easy'){
+    return `<b>解説：</b><br>`
+      +`和：${p} ${q>=0?'+':''}${q} = ${p+q}（= b = ${b}）<br>`
+      +`積：${p} × ${q} = ${p*q}（= c = ${c}）<br>`
+      +`足して <b>${b}</b>、掛けて <b>${c}</b> になる数を探す → <b>${p}, ${q}</b>`;
+  } else {
+    const {r,s}=prob;
+    return `<b>解説（たすき掛け）：</b><br>`
+      +`${p} × ${s} + ${r} × ${q} = ${p*s} + ${r*q} = ${p*s+r*q}（= b = ${b}）<br>`
+      +`(${p}x ${q>=0?'+':''}${q})(${r}x ${s>=0?'+':''}${s}) が答え`;
+  }
+}
+
+// ======================= GAME CLEAR =======================
+function gameClear(){
+  stopTimer();
+  const overlay=document.getElementById('resultOverlay');
+  const card=document.getElementById('resultCard');
+  overlay.style.display='flex';
+  card.className='result-card gameover';
+  card.style.borderImage='linear-gradient(135deg,#8B6914,#FFD700,#FFA500,#FFD700,#8B6914) 1';
+  card.style.borderColor='';
+  card.style.boxShadow='0 0 80px rgba(255,215,0,0.5), 0 0 30px rgba(57,255,20,0.2)';
+  document.getElementById('resultEmoji').textContent='🏆';
+  document.getElementById('resultTitle').textContent='CONGRATULATIONS!';
+  document.getElementById('resultTitle').style.fontSize='1.2rem';
+  document.getElementById('resultTitle').style.color='var(--gold)';
+  document.getElementById('resultTitle').style.textShadow='0 0 20px rgba(255,215,0,0.8)';
+  document.getElementById('resultSub').textContent='🎉 おめでとう！全30レベル制覇！ 🎉';
+  document.getElementById('resultAnswer').textContent='';
+  document.getElementById('resultExplain').style.display='none';
+  // 大スコア表示
+  document.getElementById('finalScoreBig').style.display='block';
+  document.getElementById('finalScoreBigVal').textContent=a_score.toLocaleString();
+  // サブスタッツ
+  const grid=document.getElementById('finalScoreGrid');
+  grid.style.display='grid';
+  document.getElementById('finalCorrect').textContent=a_correct;
+  document.getElementById('finalCombo').textContent=a_bestCombo;
+  document.getElementById('finalLevel').textContent='30 / 30';
+  document.getElementById('retryBtn').style.display='inline-block';
+  document.getElementById('retryBtn').textContent='↺ もう一度';
+  document.getElementById('retryBtn').onclick=()=>{ document.getElementById('resultOverlay').style.display='none'; startAttack(); };
+  document.getElementById('nextBtn').style.display='none';
+  document.getElementById('homeBtn').style.display='inline-block';
+  // 盛大なコンフェッティ
+  for(let i=0;i<3;i++) setTimeout(()=>spawnConfetti(), i*600);
+}
+
+// ======================= GAME OVER =======================
+function gameOver(){
+  stopTimer();
+  const overlay=document.getElementById('resultOverlay');
+  const card=document.getElementById('resultCard');
+  overlay.style.display='flex';
+  card.className='result-card gameover';
+  document.getElementById('resultEmoji').textContent='⏰';
+  document.getElementById('resultTitle').textContent='TIME UP!';
+  document.getElementById('resultSub').textContent='タイムアタック終了！';
+  document.getElementById('resultAnswer').textContent='';
+  document.getElementById('resultExplain').style.display='none';
+  // 大スコア表示
+  document.getElementById('finalScoreBig').style.display='block';
+  document.getElementById('finalScoreBigVal').textContent=a_score.toLocaleString();
+  // サブスタッツ
+  const grid=document.getElementById('finalScoreGrid');
+  grid.style.display='grid';
+  document.getElementById('finalCorrect').textContent=a_correct;
+  document.getElementById('finalCombo').textContent=a_bestCombo;
+  document.getElementById('finalLevel').textContent=a_level;
+  document.getElementById('retryBtn').style.display='inline-block';
+  document.getElementById('retryBtn').textContent='↺ もう一度';
+  document.getElementById('retryBtn').onclick=()=>{ document.getElementById('resultOverlay').style.display='none'; startAttack(); };
+  document.getElementById('nextBtn').style.display='none';
+  document.getElementById('homeBtn').style.display='inline-block';
+  spawnConfetti();
+}
+
+// ======================= NAVIGATION =======================
+function retry(){
+  document.getElementById('resultOverlay').style.display='none';
+  const blanks=currentMode==='practice'?p_blanks:a_blanks;
+  blanks.forEach(b=>b.value='');
+  if(currentMode==='practice') p_activeSlotIdx=0; else a_activeSlotIdx=0;
+  renderAnswer(currentMode);
+}
+
+function nextProblem(){
+  document.getElementById('resultOverlay').style.display='none';
+  if(currentMode==='practice'){
+    spinSlots('practice');
+  } else {
+    // In attack mode, auto-spin next problem
+    spinSlots('attack');
+  }
+}
+
+// ======================= HINT =======================
+function updateHint(){
+  const {a,b,c,type,p,q}=p_currentProblem;
+  let hint='';
+  if(type==='easy'){
+    hint=`💡 ヒント：足して <b>${b}</b>、掛けて <b>${c}</b> になる整数を探そう！`;
+  } else {
+    hint=`💡 たすき掛け：ax²+bx+c = (${a}x²+…)<br>a=${a}、c=${c} の積の組み合わせから b=${b} になるものを探そう。`;
+  }
+  document.getElementById('p_hintBox').innerHTML=hint;
+}
+
+function toggleHint(){
+  p_hintVisible=!p_hintVisible;
+  const box=document.getElementById('p_hintBox');
+  const btn=document.getElementById('p_hintToggle');
+  box.style.display=p_hintVisible?'block':'none';
+  btn.classList.toggle('on',p_hintVisible);
+  btn.textContent=p_hintVisible?'💡 ヒント ON':'💡 ヒント OFF';
+}
+
+// ======================= DIFFICULTY BUTTONS =======================
+document.querySelectorAll('.diff-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty=btn.dataset.diff;
+  });
+});
+
+// ======================= CONFETTI =======================
+function spawnConfetti(){
+  const colors=['#FFD700','#FFA500','#FFEC6E','#39FF14','#00FF7F','#2ECC71','#FF3A50','#ffffff','#C05BFF'];
+  for(let i=0;i<80;i++){
+    setTimeout(()=>{
+      const el=document.createElement('div');
+      el.className='confetti-piece';
+      el.style.cssText=`left:${Math.random()*100}vw;top:-10px;background:${pick(colors)};width:${6+Math.random()*10}px;height:${6+Math.random()*10}px;border-radius:${Math.random()>0.5?'50%':'2px'};animation-duration:${1.5+Math.random()*2}s;animation-delay:0s;`;
+      document.body.appendChild(el);
+      setTimeout(()=>el.remove(),4000);
+    },i*30);
+  }
+}
+
+// ======================= KEYBOARD =======================
+document.addEventListener('keydown',e=>{
+  const mode=currentMode;
+  if(!mode) return;
+  if(document.getElementById('resultOverlay').style.display!=='none') return;
+  const pfx=mode==='practice'?'p_':'a_';
+  if(document.getElementById(pfx+'numpadArea').style.display==='none') return;
+  if(e.key>='0'&&e.key<='9') inputNum(e.key, mode);
+  else if(e.key==='Backspace') backspace(mode);
+  else if(e.key==='Delete') clearCurrent(mode);
+  else if(e.key==='Tab'){
+    e.preventDefault();
+    const blanks=mode==='practice'?p_blanks:a_blanks;
+    let idx=mode==='practice'?p_activeSlotIdx:a_activeSlotIdx;
+    idx=(idx+1)%blanks.length;
+    if(mode==='practice') p_activeSlotIdx=idx; else a_activeSlotIdx=idx;
+    renderAnswer(mode);
+  } else if(e.key==='Enter'){
+    if(!document.getElementById(pfx+'judgeBtn').disabled) judge(mode);
+  }
+});
+</script>
+</body>
+</html>
